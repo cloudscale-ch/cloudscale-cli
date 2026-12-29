@@ -88,7 +88,16 @@ class CloudscaleCommand:
                     click.echo(f"filter_json error: {e}", err=True)
                     sys.exit(1)
             if response:
-                click.echo(self._format_output(response))
+                try:
+                    output = self._format_output(response)
+                except (AttributeError, KeyError, TypeError) as exc:
+                    if not filter_json or self._output != "table":
+                        raise
+                    raise ValueError(
+                        "Cannot display the --filter-json result as a table. "
+                        "Use --output json before the resource name for custom fields."
+                    ) from exc
+                click.echo(output)
                 if delete:
                     if not force:
                         click.confirm(f"Do you want to delete?", abort=True)

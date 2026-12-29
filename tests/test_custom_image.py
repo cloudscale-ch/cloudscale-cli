@@ -78,6 +78,34 @@ def test_custom_images_get_all():
 
 
 @responses.activate
+def test_custom_image_projection_requires_json_output():
+    responses.add(responses.GET, CLOUDSCALE_API_URL + "/custom-images", json=[CUSTOM_IMAGE_RESP])
+    runner = CliRunner()
+    args = ["custom-image", "list", "--filter-json", '[].{uuid: uuid, name: name}']
+
+    result = runner.invoke(cli, ["-a", "token"] + args)
+    assert result.exit_code == 1
+    assert "--filter-json" in result.output
+    assert "--output json" in result.output
+    assert "NoneType" not in result.output
+
+    result = runner.invoke(cli, ["-a", "token", "-ojson"] + args)
+    assert result.exit_code == 0
+    assert '"name": "my-image"' in result.output
+    assert '"slug"' not in result.output
+
+
+@responses.activate
+def test_custom_image_filter_preserves_table_output():
+    responses.add(responses.GET, CLOUDSCALE_API_URL + "/custom-images", json=[CUSTOM_IMAGE_RESP])
+    result = CliRunner().invoke(
+        cli, ["-a", "token", "custom-image", "list", "--filter-json", "[?name == 'my-image']"]
+    )
+    assert result.exit_code == 0
+    assert "my-image-slug" in result.output
+
+
+@responses.activate
 def test_custom_images_get_by_uuid():
     uuid = "11111111-1864-4608-853a-0771b6885a3a"
     responses.add(
